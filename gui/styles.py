@@ -1,272 +1,77 @@
-
-from PySide6.QtWidgets import (
-    QTableWidget,
-    QTableWidgetItem,
-    QHeaderView,
-    QAbstractItemView
-)
-
+from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView, QGroupBox, QVBoxLayout, QSizePolicy
 from PySide6.QtGui import QColor
 from PySide6.QtCore import Qt
 
-
-COLORS = {
-    "fetch": "#334155",
-    "decode": "#6D28D9",
-    "execute": "#1D4ED8",
-    "memory": "#0F766E",
-    "write": "#15803D",
-    "stall": "#991B1B",
-    "wait": "#92400E",
-    "address": "#7C3AED",
-    "inactive": "#64748B"
-}
-
-
-STYLE_SHEET = """
-QWidget {
-    background-color: #0F172A;
-    color: #E2E8F0;
-    font-family: Segoe UI;
-    font-size: 13px;
-}
-
-QMainWindow {
-    background-color: #0F172A;
-}
-
-QGroupBox {
-    border: 1px solid #334155;
-    border-radius: 8px;
-    margin-top: 12px;
-    padding: 12px;
-    font-weight: bold;
-}
-
-QGroupBox::title {
-    subcontrol-origin: margin;
-    left: 12px;
-    padding: 0 6px;
-    color: #93C5FD;
-}
-
-QPushButton {
-    background-color: #1D4ED8;
-    color: white;
-    border: none;
-    border-radius: 6px;
-    padding: 8px 14px;
-    font-weight: 600;
-}
-
-QPushButton:hover {
-    background-color: #2563EB;
-}
-
-QPushButton:pressed {
-    background-color: #1E40AF;
-}
-
-QPushButton:disabled {
-    background-color: #334155;
-    color: #64748B;
-}
-
-QLineEdit, QPlainTextEdit, QComboBox, QSpinBox {
-    background-color: #111827;
-    border: 1px solid #334155;
-    border-radius: 5px;
-    padding: 6px;
-    selection-background-color: #2563EB;
-}
-
-QPlainTextEdit {
-    font-family: Consolas;
-}
-
-QTableWidget {
-    background-color: #111827;
-    alternate-background-color: #1E293B;
-    gridline-color: #334155;
-    border: 1px solid #334155;
-    border-radius: 5px;
-}
-
-QTableWidget::item {
-    padding: 4px;
-}
-
-QTableWidget::item:selected {
-    background-color: #1D4ED8;
-}
-
-QHeaderView::section {
-    background-color: #1E293B;
-    color: #93C5FD;
-    border: none;
-    padding: 8px;
-    font-weight: bold;
-}
-
-QTabWidget::pane {
-    border: 1px solid #334155;
-}
-
-QTabBar::tab {
-    background-color: #1E293B;
-    padding: 9px 15px;
-    margin-right: 3px;
-}
-
-QTabBar::tab:selected {
-    background-color: #1D4ED8;
-    color: white;
-}
-
-QSlider::groove:horizontal {
-    background: #334155;
-    height: 6px;
-    border-radius: 3px;
-}
-
-QSlider::handle:horizontal {
-    background: #60A5FA;
-    width: 15px;
-    margin: -5px 0;
-    border-radius: 7px;
-}
-
-QStatusBar {
-    background-color: #1E293B;
-}
-"""
-
+COLORS = {'fetch':'#334155','decode':'#6D28D9','execute':'#1D4ED8','memory':'#0F766E','write':'#15803D','stall':'#991B1B','wait':'#92400E','address':'#7C3AED','inactive':'#94A3B8'}
+STYLE_SHEET = '''
+QWidget { background:#0F172A; color:#E2E8F0; font-family:Segoe UI; font-size:13px; }
+QGroupBox { border:1px solid #334155; border-radius:10px; margin-top:20px; padding:14px; font-weight:bold; }
+QGroupBox::title { subcontrol-origin:margin; left:14px; padding:0 8px; color:#93C5FD; font-size:15px; }
+QPushButton { background:#1D4ED8; color:white; border:none; border-radius:6px; padding:10px 16px; font-weight:600; }
+QPushButton:hover { background:#2563EB; } QPushButton:disabled { background:#334155; color:#94A3B8; }
+QLineEdit,QPlainTextEdit,QComboBox,QSpinBox { background:#111827; border:1px solid #334155; border-radius:5px; padding:7px; }
+QPlainTextEdit { font-family:Consolas; }
+QTableWidget { background:#111827; alternate-background-color:#1E293B; gridline-color:#334155; border:1px solid #334155; }
+QHeaderView::section { background:#1E293B; color:#93C5FD; border:none; padding:8px; font-weight:bold; }
+QScrollArea { border:none; } QScrollBar:vertical { background:#1E293B; width:14px; } QScrollBar:horizontal { background:#1E293B; height:14px; }
+QScrollBar::handle { background:#64748B; border-radius:6px; min-height:35px; min-width:35px; }
+QScrollBar::add-line,QScrollBar::sub-line { width:0; height:0; }
+QSlider::groove:horizontal { background:#334155; height:6px; } QSlider::handle:horizontal { background:#60A5FA; width:15px; margin:-5px 0; border-radius:7px; }
+'''
 
 def create_table(headers=None):
-
-    table = QTableWidget()
-
-    table.setAlternatingRowColors(True)
-
-    table.setEditTriggers(
-        QAbstractItemView.EditTrigger.NoEditTriggers
-    )
-
-    table.setSelectionMode(
-        QAbstractItemView.SelectionMode.SingleSelection
-    )
-
-    table.verticalHeader().setVisible(False)
-
-    table.horizontalHeader().setSectionResizeMode(
-        QHeaderView.ResizeMode.ResizeToContents
-    )
-
-    table.horizontalHeader().setStretchLastSection(True)
-
+    t=QTableWidget(); t.setAlternatingRowColors(True)
+    t.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    t.verticalHeader().hide(); t.verticalHeader().setDefaultSectionSize(34)
+    t.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+    t.horizontalHeader().setStretchLastSection(True)
+    t.setSizePolicy(QSizePolicy.Policy.Expanding,QSizePolicy.Policy.Fixed)
+    t.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
     if headers:
-        table.setColumnCount(len(headers))
-        table.setHorizontalHeaderLabels(headers)
+        t.setColumnCount(len(headers)); t.setHorizontalHeaderLabels(headers)
+    expand_table(t); return t
 
-    return table
+def expand_table(table, minimum_rows=2, maximum_rows=40):
+    rows=min(table.rowCount(),maximum_rows)
+    height=max(42,table.horizontalHeader().sizeHint().height())+max(minimum_rows,rows)*34+22
+    table.setFixedHeight(height)
+    table.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded if table.rowCount()>maximum_rows else Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
+def display_value(v):
+    return '-' if v is None else ('Yes' if v else 'No') if isinstance(v,bool) else str(v)
 
-def display_value(value):
+def set_cell(table,row,column,value,background=None,foreground=None,tooltip=None):
+    item=QTableWidgetItem(display_value(value)); item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+    if background: item.setBackground(QColor(background))
+    if foreground: item.setForeground(QColor(foreground))
+    if tooltip: item.setToolTip(tooltip)
+    table.setItem(row,column,item); return item
 
-    if value is None:
-        return "-"
-
-    if isinstance(value, bool):
-        return "Yes" if value else "No"
-
-    return str(value)
-
-
-def set_cell(
-    table,
-    row,
-    column,
-    value,
-    background=None,
-    foreground=None,
-    tooltip=None
-):
-
-    item = QTableWidgetItem(
-        display_value(value)
-    )
-
-    item.setTextAlignment(
-        Qt.AlignmentFlag.AlignCenter
-    )
-
-    if background:
-        item.setBackground(QColor(background))
-
-    if foreground:
-        item.setForeground(QColor(foreground))
-
-    if tooltip:
-        item.setToolTip(tooltip)
-
-    table.setItem(row, column, item)
-
-    return item
-
-
-def populate_table(table, headers, rows):
-
+def populate_table(table,headers,rows):
     table.setUpdatesEnabled(False)
-
     try:
+        table.clearContents(); table.setColumnCount(len(headers)); table.setHorizontalHeaderLabels(headers); table.setRowCount(len(rows))
+        for i,row in enumerate(rows):
+            for j,v in enumerate(row): set_cell(table,i,j,v)
+        expand_table(table)
+    finally: table.setUpdatesEnabled(True)
 
-        table.clearContents()
+def make_section(title,widget):
+    group=QGroupBox(title); layout=QVBoxLayout(group); layout.setContentsMargins(16,22,16,16); layout.setSpacing(14); layout.addWidget(widget); return group
 
-        table.setColumnCount(len(headers))
-        table.setHorizontalHeaderLabels(headers)
+def stage_color(s):
+    return COLORS['fetch'] if s in ('F','IF','ISSUE') else COLORS['decode'] if s in ('D','ID') else COLORS['write'] if s in ('WB','W') else COLORS['memory'] if s=='MEM' else COLORS['stall'] if s in ('s','FL') else COLORS['wait'] if s=='WAIT' else COLORS['address'] if s in ('ADDR','BUFFER') else COLORS['execute'] if s else None
 
-        table.setRowCount(len(rows))
-
-        for row_index, row in enumerate(rows):
-
-            for column_index, value in enumerate(row):
-
-                set_cell(
-                    table,
-                    row_index,
-                    column_index,
-                    value
-                )
-
-    finally:
-
-        table.setUpdatesEnabled(True)
-
-
-def stage_color(stage):
-
-    if stage in ("F", "IF", "ISSUE"):
-        return COLORS["fetch"]
-
-    if stage in ("D", "ID"):
-        return COLORS["decode"]
-
-    if stage in ("WB", "W"):
-        return COLORS["write"]
-
-    if stage in ("MEM",):
-        return COLORS["memory"]
-
-    if stage in ("s", "FL"):
-        return COLORS["stall"]
-
-    if stage == "WAIT":
-        return COLORS["wait"]
-
-    if stage in ("ADDR", "BUFFER"):
-        return COLORS["address"]
-
-    if stage:
-        return COLORS["execute"]
-
-    return None
+def update_timeline(table,state,width=60):
+    cycle=state.get('cycle',0); entries=state.get('instruction_status',[])
+    # Keep full timeline available with horizontal scrolling.
+    table.setUpdatesEnabled(False)
+    try:
+        table.clearContents(); table.setColumnCount(cycle+1); table.setHorizontalHeaderLabels(['Instruction']+[str(c) for c in range(1,cycle+1)]); table.setRowCount(len(entries))
+        h=table.horizontalHeader(); h.setStretchLastSection(False); h.setSectionResizeMode(QHeaderView.ResizeMode.Fixed); h.setDefaultSectionSize(width); h.setSectionResizeMode(0,QHeaderView.ResizeMode.ResizeToContents)
+        for i,e in enumerate(entries):
+            set_cell(table,i,0,f"I{e['id']}: {e['instruction']}"+(' [FLUSHED]' if e.get('status')=='FLUSHED' else ''))
+            for c,s in e.get('timing',{}).items():
+                if 1<=c<=cycle: set_cell(table,i,c,s,background=stage_color(s),tooltip=e.get('stall_reasons',{}).get(c))
+        expand_table(table)
+    finally: table.setUpdatesEnabled(True)
