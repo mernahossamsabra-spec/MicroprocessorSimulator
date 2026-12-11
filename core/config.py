@@ -59,13 +59,9 @@ class SimulatorConfig:
     integer_register_count: int = 32
     floating_register_count: int = 32
 
+    # Bytes of byte-addressable memory.
     memory_size: int = 1024
 
-    memory_min_value: int = 1
-    memory_max_value: int = 10
-
     initial_branch_prediction: int = 3
-
-    random_seed: int | None = None
 
     max_cycles: int = 10000

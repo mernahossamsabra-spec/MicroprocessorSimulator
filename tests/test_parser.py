@@ -177,3 +177,106 @@ def test_tutorial_2_exercise_1():
     assert instructions[0].is_load
     assert instructions[2].is_store
     assert instructions[5].is_branch
+
+
+# =====================================
+# PROJECT DESCRIPTION SYNTAX
+# =====================================
+
+SPEC_EXAMPLE = """ADDI R1, R0, #0
+ADDI R2, R0, #32
+LOOP:
+L.D F0, 0(R1)
+MUL.D F2, F0, F4
+ADD.D F2, F2, F6
+S.D F2, 0(R1)
+ADDI R1, R1, #8
+BNE R1, R2, LOOP
+"""
+
+
+def test_spec_example_parses():
+
+    parser = InstructionParser()
+
+    program = parser.parse(SPEC_EXAMPLE)
+
+    assert len(program) == 8
+    assert parser.labels == {"LOOP": 2}
+
+    assert program[0].opcode == Opcode.ADDI
+    assert program[0].immediate == 0
+    assert program[1].immediate == 32
+    assert program[6].immediate == 8
+
+
+@pytest.mark.parametrize(
+    "line, opcode, immediate",
+    [
+        ("ADDI R1, R0, #0", Opcode.ADDI, 0),
+        ("ADDI R1,R1,#8", Opcode.ADDI, 8),
+        ("ADDI R1, R1, # 8", Opcode.ADDI, 8),
+        ("ADDI R1, R1, 8", Opcode.ADDI, 8),
+        ("SUBI R1, R1, #8", Opcode.SUBI, 8),
+        ("SUBI R1, R1, #-4", Opcode.SUBI, -4),
+        ("ADDI R1, R1, #0x10", Opcode.ADDI, 16),
+        ("DADDI R1, R1, #8", Opcode.DADDI, 8),
+        ("addi r1, r0, #5", Opcode.ADDI, 5),
+    ]
+)
+def test_immediate_forms(line, opcode, immediate):
+
+    instruction = InstructionParser().parse(line)[0]
+
+    assert instruction.opcode == opcode
+    assert instruction.immediate == immediate
+
+
+def test_hash_comments_still_work():
+
+    program = InstructionParser().parse(
+        "# loop counter setup\n"
+        "ADDI R1, R0, #4   # four iterations\n"
+        "ADDI R2, R0, 2 ; semicolon comment\n"
+        "ADDI R3, R0, #1 // slash comment\n"
+    )
+
+    assert [i.immediate for i in program] == [4, 2, 1]
+
+
+def test_spec_example_runs_on_both_architectures():
+
+    from core.simulator import SimulationController
+
+    for architecture in ("Tomasulo", "Regular Pipeline"):
+
+        controller = SimulationController(
+            architecture=architecture
+        )
+
+        controller.load_program(SPEC_EXAMPLE)
+
+        state = controller.run()
+
+        assert state["finished"]
+        assert state["registers"]["integer"]["R1"] == 32
+        assert state["registers"]["integer"]["R2"] == 32
+
+
+def test_subi_executes():
+
+    from core.simulator import SimulationController
+
+    for architecture in ("Tomasulo", "Regular Pipeline"):
+
+        controller = SimulationController(
+            architecture=architecture
+        )
+
+        controller.load_program(
+            "ADDI R1, R0, #10\nSUBI R2, R1, #3"
+        )
+
+        state = controller.run()
+
+        assert state["registers"]["integer"]["R2"] == 7

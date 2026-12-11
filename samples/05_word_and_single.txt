@@ -1,0 +1,10 @@
+; 4-byte loads and stores: LW/SW (signed integer) and L.S/S.S (float).
+; registers: F2=2.5
+; Expected: R2=-7, F4=2.5
+;   bytes 96-99   = FF FF FF F9 (-7 as a 32-bit integer)
+;   bytes 104-107 = 40 20 00 00 (2.5 as a 32-bit float)
+ADDI R1, R0, #-7
+SW R1, 96(R0)
+LW R2, 96(R0)
+S.S F2, 104(R0)
+L.S F4, 104(R0)

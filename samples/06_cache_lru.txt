@@ -1,0 +1,9 @@
+; Fully associative cache: blocks 0-15 and 128-143 both stay cached
+; (a direct-mapped cache with 8 x 16-byte lines would evict one).
+; Default cache: 128 bytes, 16-byte blocks, hit 1, miss penalty 10.
+; registers: (none)
+; Expected: 2 misses, 2 hits; F0=F4=4.0, F2=F6=0.0
+L.D F0, 0(R0)
+L.D F2, 128(R0)
+L.D F4, 0(R0)
+L.D F6, 128(R0)

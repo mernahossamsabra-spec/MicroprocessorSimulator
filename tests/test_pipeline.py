@@ -27,7 +27,7 @@ def create_pipeline(
         ),
 
         simulator_config=SimulatorConfig(
-            random_seed=42
+            
         )
     )
 
@@ -564,25 +564,28 @@ def test_tutorial_2_exercise_1():
         LOOP: LD R1, 0(R2)
         DADDI R1, R1, 1
         SD R1, 0(R2)
-        DADDI R2, R2, 4
+        DADDI R2, R2, 8
         DSUB R4, R3, R2
         BNEZ R4, LOOP
     """)
 
     pipeline.registers.write("R2", 0)
-    pipeline.registers.write("R3", 396)
+    pipeline.registers.write("R3", 792)
 
-    original_memory = (
-        pipeline.memory.data.copy()
-    )
+    # Each element is an 8-byte double, so the
+    # array stride is 8 bytes (99 elements).
+    original_memory = {
+        address: pipeline.memory.read(address)
+        for address in range(0, 792, 8)
+    }
 
     pipeline.run()
 
-    assert pipeline.registers.read("R2") == 396
+    assert pipeline.registers.read("R2") == 792
     assert pipeline.registers.read("R4") == 0
 
     # Every accessed memory value increases by one.
-    for address in range(0, 396, 4):
+    for address in range(0, 792, 8):
 
         assert (
             pipeline.memory.read(address)

@@ -286,7 +286,7 @@ class SimulationController:
         self.loaded = True
 
         # Save the complete initial state,
-        # including randomly initialized memory.
+        # including the initialized memory.
 
         self.initial_snapshot = deepcopy(
             self.engine
@@ -369,6 +369,14 @@ class SimulationController:
     # NAVIGATE TO A SAVED CYCLE
     # =====================================
 
+    def get_previous_state(self):
+        """Engine state one cycle before the current one, or None."""
+
+        if not self.loaded or self.history_index == 0:
+            return None
+
+        return self.history[self.history_index - 1].get_state()
+
     def go_to_cycle(self, cycle):
 
         self._require_loaded()
@@ -438,7 +446,7 @@ class SimulationController:
         self._require_loaded()
 
         # Restore the exact original state.
-        # Do not regenerate random memory.
+        # Do not rebuild memory from scratch.
 
         self.engine = deepcopy(
             self.initial_snapshot
@@ -513,7 +521,8 @@ class SimulationController:
                 "cache_hits": 0,
                 "cache_misses": 0,
                 "cache_hit_rate": 0.0,
-                "branch_accuracy": 0.0
+                "branch_accuracy": 0.0,
+                "branch_predictions": 0
             }
 
         cycles = self.engine.cycle
@@ -557,6 +566,10 @@ class SimulationController:
 
             "branch_accuracy": (
                 self.engine.predictor.accuracy
+            ),
+
+            "branch_predictions": (
+                self.engine.predictor.total_predictions
             )
         }
 

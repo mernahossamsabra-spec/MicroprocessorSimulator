@@ -31,7 +31,7 @@ def create_components():
 
     registers = RegisterFile()
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(
         memory,
@@ -88,7 +88,7 @@ def test_load_buffer_issue():
 
 def test_load_buffer_memory_access():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     memory.write(100, 9)
 
@@ -266,7 +266,7 @@ def test_store_memory_access():
 
     registers.write("R1", 50)
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(memory)
 
@@ -832,7 +832,7 @@ def test_store_value_received_in_address_queue():
 
 def test_two_loads_different_blocks():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(
         memory,
@@ -886,7 +886,7 @@ def test_two_loads_different_blocks():
 
 def test_two_loads_same_block():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(
         memory,
@@ -915,7 +915,8 @@ def test_two_loads_same_block():
         2
     )
 
-    assert not second.start_memory(
+    # Same block, but the spec's assumption lets both run.
+    assert second.start_memory(
         cache,
         2
     )
@@ -927,7 +928,7 @@ def test_parallel_load_and_store():
 
     registers.write("R2", 80)
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(
         memory,

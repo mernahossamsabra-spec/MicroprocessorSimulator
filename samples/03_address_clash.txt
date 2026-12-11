@@ -1,0 +1,8 @@
+; Address clash: the load reads the address the store writes.
+; The load must wait until the store has finished; the independent
+; ADD.D issues and runs without waiting.
+; registers: F2=7.5, F4=1.0, F6=2.0
+; Expected: F8=7.5 (value from the store), F10=3.0, memory 0 = 7.5
+S.D F2, 0(R0)
+L.D F8, 0(R0)
+ADD.D F10, F4, F6

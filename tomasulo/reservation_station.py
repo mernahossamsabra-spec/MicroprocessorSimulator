@@ -318,13 +318,16 @@ class ReservationStationBank:
 
                 self.stations.append(station)
 
-    def find_free(self, unit_type):
+    def find_free(self, unit_type, exclude=()):
 
+        # exclude: stations freed this cycle, which can
+        # only be reused from the next cycle.
         for station in self.stations:
 
             if (
                 station.unit_type == unit_type
                 and not station.busy
+                and station.name not in exclude
             ):
 
                 return station

@@ -92,19 +92,63 @@ def test_tomasulo_register_renaming():
 
 def test_memory_initialization():
 
-    memory = Memory(size=100, seed=42)
+    memory = Memory(size=100)
 
     assert len(memory.data) == 100
 
+    expected = [
+        4.0, 2.0, 3.0, 6.0, 5.0,
+        10.0, 7.0, 8.0, 9.0, 9.0
+    ]
+
+    assert [
+        memory.read(address)
+        for address in range(0, 80, 8)
+    ] == expected
+
+    # Bytes after the initialized region are zero.
     assert all(
-        1 <= value <= 10
-        for value in memory.data
+        value == 0
+        for value in memory.data[80:]
     )
+
+
+def test_memory_stores_ieee754_bytes():
+
+    memory = Memory()
+
+    # 3.00 = 0x4008000000000000 (big-endian)
+    assert memory.read_bytes(16, 8) == bytes.fromhex(
+        "4008000000000000"
+    )
+
+    memory.write(16, 6.0)
+
+    # 6.00 = 0x4018000000000000
+    assert memory.read_bytes(16, 8) == bytes.fromhex(
+        "4018000000000000"
+    )
+
+    assert memory.read(16) == 6.0
+
+    # Neighbouring values are untouched.
+    assert memory.read(8) == 2.0
+    assert memory.read(24) == 6.0
+
+
+def test_memory_access_must_fit():
+
+    memory = Memory(size=100)
+
+    memory.read(92)
+
+    with pytest.raises(ValueError):
+        memory.read(93)
 
 
 def test_memory_read_write():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     memory.write(20, 99)
 
@@ -122,10 +166,10 @@ def test_invalid_memory_address():
         memory.read(-1)
 
 
-def test_memory_seed():
+def test_memory_is_deterministic():
 
-    memory1 = Memory(seed=42)
-    memory2 = Memory(seed=42)
+    memory1 = Memory()
+    memory2 = Memory()
 
     assert memory1.data == memory2.data
 
@@ -212,7 +256,7 @@ def test_cache_initially_empty():
 
 def test_cache_miss_latency():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(
         memory,
@@ -242,7 +286,7 @@ def test_cache_miss_latency():
 
 def test_cache_hit():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(memory)
 
@@ -267,7 +311,7 @@ def test_cache_hit():
 
 def test_cache_spatial_locality():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(memory, block_size=16)
 
@@ -290,7 +334,7 @@ def test_cache_spatial_locality():
 
 def test_cache_write_through():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(memory)
 
@@ -303,15 +347,16 @@ def test_cache_write_through():
 
     assert memory.read(20) == 99
 
-    index = cache.get_index(20)
-    offset = cache.get_offset(20)
-
-    assert cache.lines[index].data[offset] == 99
+    # The cached bytes match the 8 bytes in memory.
+    assert (
+        cache._read_cached_bytes(20)
+        == memory.read_bytes(20, 8)
+    )
 
 
 def test_cache_write_hit():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(memory)
 
@@ -335,7 +380,7 @@ def test_cache_write_hit():
 
 def test_cache_replacement():
 
-    memory = Memory(size=1024, seed=42)
+    memory = Memory(size=1024)
 
     cache = Cache(
         memory,
@@ -352,7 +397,8 @@ def test_cache_replacement():
 
     assert cache.is_hit(0)
 
-    # Addresses 0 and 128 map to line 0
+    # Fully associative: 0 and 128 share no fixed line,
+    # so both stay cached (no conflict miss).
     second_request = cache.request_read(128)
 
     for _ in range(11):
@@ -361,12 +407,70 @@ def test_cache_replacement():
     cache.get_result(second_request)
 
     assert cache.is_hit(128)
-    assert not cache.is_hit(0)
+    assert cache.is_hit(0)
+
+
+def _load(cache, address):
+
+    request = cache.request_read(address)
+
+    while not cache.is_complete(request):
+        cache.tick()
+
+    return cache.get_result(request)
+
+
+def test_cache_lru_replacement():
+
+    memory = Memory(size=1024)
+
+    cache = Cache(
+        memory,
+        number_of_blocks=2,
+        block_size=16,
+        miss_penalty=3
+    )
+
+    _load(cache, 0)      # block 0 -> line 0
+    _load(cache, 16)     # block 1 -> line 1
+    _load(cache, 0)      # hit: block 0 is now most recent
+
+    _load(cache, 32)     # full: evicts LRU block 1
+
+    assert cache.is_hit(0)
+    assert cache.is_hit(32)
+    assert not cache.is_hit(16)
+
+    assert cache.hits == 1
+    assert cache.misses == 3
+
+
+def test_cache_fills_empty_line_first():
+
+    memory = Memory(size=1024)
+
+    cache = Cache(
+        memory,
+        number_of_blocks=4,
+        block_size=16,
+        miss_penalty=0
+    )
+
+    for address in (0, 64, 128, 192):
+        _load(cache, address)
+
+    # Only compulsory misses: all four blocks resident.
+    assert [
+        line.block_number for line in cache.lines
+    ] == [0, 4, 8, 12]
+
+    for address in (0, 64, 128, 192):
+        assert cache.is_hit(address)
 
 
 def test_two_parallel_memory_operations():
 
-    memory = Memory(seed=42)
+    memory = Memory()
 
     cache = Cache(
         memory,
@@ -389,7 +493,7 @@ def test_two_parallel_memory_operations():
     assert cache.is_complete(second)
 
 
-def test_same_block_conflict():
+def test_same_block_requests_run_together():
 
     memory = Memory()
 
@@ -398,11 +502,16 @@ def test_same_block_conflict():
         block_size=16
     )
 
+    # The spec says to assume parallel memory operations
+    # touch different blocks, so both are accepted.
     first = cache.request_read(4)
     second = cache.request_read(8)
 
     assert first is not None
-    assert second is None
+    assert second is not None
+
+    # A third request still waits: at most two in flight.
+    assert cache.request_read(64) is None
 
 
 def test_memory_request_limit():
@@ -433,9 +542,58 @@ def test_single_memory_operation_mode():
     assert cache.request_read(16) is None
 
 
+def test_cache_load_returns_double():
+
+    memory = Memory()
+
+    cache = Cache(memory, block_size=16)
+
+    request = cache.request_read(40)
+
+    for _ in range(11):
+        cache.tick()
+
+    result = cache.get_result(request)
+
+    assert result["value"] == 10.0
+
+    # The whole 16-byte block (addresses 32-47) is cached.
+    line = cache.lines[cache.get_index(40)]
+
+    assert line.data == list(
+        memory.read_bytes(32, 16)
+    )
+
+
+def test_access_spanning_two_blocks():
+
+    memory = Memory()
+
+    # A 4-byte block means each double spans two blocks.
+    cache = Cache(memory, block_size=4)
+
+    request = cache.request_read(8)
+
+    for _ in range(11):
+        cache.tick()
+
+    assert cache.get_result(request)["value"] == 2.0
+
+    assert cache.is_hit(8)
+    assert cache.misses == 1
+
+    store = cache.request_write(8, 5.5)
+
+    cache.tick()
+
+    assert cache.get_result(store)["hit"] is True
+    assert memory.read(8) == 5.5
+    assert cache._read_cached_value(8) == 5.5
+
+
 def test_hardware_reset():
 
-    memory = Memory(seed=42)
+    memory = Memory()
     registers = RegisterFile()
     predictor = BranchPredictor()
     cache = Cache(memory)

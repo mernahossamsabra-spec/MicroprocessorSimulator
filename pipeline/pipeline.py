@@ -38,6 +38,11 @@ class PipelineEntry:
     ready_cycle: int | None = None
 
     address: int | None = None
+
+    # Store data not ready in ID: uid of the older
+    # instruction that produces it (read in MEM).
+    store_producer: int | None = None
+
     memory_request_id: int | None = None
 
     predicted_taken: bool | None = None
@@ -80,10 +85,7 @@ class RegularPipeline:
         )
 
         self.memory = Memory(
-            size=sc.memory_size,
-            min_value=sc.memory_min_value,
-            max_value=sc.memory_max_value,
-            seed=sc.random_seed
+            size=sc.memory_size
         )
 
         # Regular pipeline has one memory port
@@ -445,6 +447,8 @@ class RegularPipeline:
             entry.operand1 = hazard.operand1
             entry.operand2 = hazard.operand2
 
+            entry.store_producer = hazard.store_producer
+
             for event in hazard.forwarding_events:
 
                 self.log(
@@ -602,11 +606,34 @@ class RegularPipeline:
             # Start memory request if not started.
             if entry.memory_request_id is None:
 
+                clash = self._memory_clash(
+                    entry,
+                    memory_entries
+                )
+
+                if clash is not None:
+
+                    self.stall(entry, clash)
+
+                    continue
+
+                if (
+                    entry.instruction.is_store
+                    and entry.store_producer is not None
+                ):
+
+                    # The stored value is needed only now,
+                    # in MEM, so it can be forwarded here.
+                    if not self._take_store_data(entry):
+
+                        continue
+
                 if entry.instruction.is_load:
 
                     request_id = (
                         self.cache.request_read(
-                            entry.address
+                            entry.address,
+                            entry.instruction.memory_format
                         )
                     )
 
@@ -615,7 +642,8 @@ class RegularPipeline:
                     request_id = (
                         self.cache.request_write(
                             entry.address,
-                            entry.operand1
+                            entry.operand1,
+                            entry.instruction.memory_format
                         )
                     )
 
@@ -699,6 +727,93 @@ class RegularPipeline:
 
             entry.stage = "WB"
 
+
+    def _take_store_data(self, entry):
+
+        producer = next(
+            older
+            for older in self.entries
+            if older.uid == entry.store_producer
+        )
+
+        register = entry.instruction.source1
+
+        if producer.stage == "DONE":
+
+            # Take the producer's own result, not the
+            # register file, which a younger instruction
+            # may already have overwritten.
+            entry.operand1 = producer.result
+
+        elif (
+            self.config.forwarding_enabled
+            and producer.ready_cycle is not None
+            and producer.ready_cycle <= self.cycle
+        ):
+
+            entry.operand1 = producer.result
+
+            self.log(
+                f"I{entry.uid}: {register} forwarded "
+                f"into MEM from instruction {producer.uid}"
+            )
+
+        else:
+
+            self.stall(
+                entry,
+                f"RAW hazard: waiting for {register} "
+                f"from instruction {producer.uid} "
+                "(store data, needed in MEM)"
+            )
+
+            return False
+
+        entry.store_producer = None
+
+        return True
+
+    def _memory_clash(self, entry, memory_entries):
+        """
+        An older load/store still in MEM whose bytes
+        overlap this access (and at least one is a
+        store) must finish first.
+        """
+
+        start = entry.address
+        end = start + entry.instruction.memory_size
+
+        for older in memory_entries:
+
+            if older.uid >= entry.uid:
+                continue
+
+            if not older.instruction.is_memory:
+                continue
+
+            if older.stage != "MEM":
+                continue
+
+            if not (
+                older.instruction.is_store
+                or entry.instruction.is_store
+            ):
+                continue
+
+            older_start = older.address
+            older_end = (
+                older_start
+                + older.instruction.memory_size
+            )
+
+            if start < older_end and older_start < end:
+
+                return (
+                    f"Address conflict: waiting for "
+                    f"I{older.uid} at address {older_start}"
+                )
+
+        return None
 
     # =====================================
     # WRITE-BACK STAGE
@@ -870,6 +985,7 @@ class RegularPipeline:
                 "id": entry.uid,
                 "pc": entry.pc,
                 "instruction": entry.instruction.raw,
+                "address": entry.address,
                 "timing": entry.timing.copy(),
                 "stall_reasons": (
                     entry.stall_reasons.copy()

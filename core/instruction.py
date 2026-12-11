@@ -11,6 +11,8 @@ class Opcode(str, Enum):
     DADDI = "DADDI"
     DSUB = "DSUB"
     DSUBI = "DSUBI"
+    ADDI = "ADDI"
+    SUBI = "SUBI"
 
     # Floating-point operations
     ADD_D = "ADD.D"
@@ -23,6 +25,10 @@ class Opcode(str, Enum):
     SD = "SD"
     L_D = "L.D"
     S_D = "S.D"
+    LW = "LW"
+    SW = "SW"
+    L_S = "L.S"
+    S_S = "S.S"
 
     # Branch instructions
     BEQ = "BEQ"
@@ -54,15 +60,37 @@ class Instruction:
     def is_load(self) -> bool:
         return self.opcode in (
             Opcode.LD,
-            Opcode.L_D
+            Opcode.L_D,
+            Opcode.LW,
+            Opcode.L_S
         )
 
     @property
     def is_store(self) -> bool:
         return self.opcode in (
             Opcode.SD,
-            Opcode.S_D
+            Opcode.S_D,
+            Opcode.SW,
+            Opcode.S_S
         )
+
+    # struct format of the value moved by a load/store
+    # (big-endian): 8-byte double, 4-byte signed
+    # integer word, or 4-byte single-precision float.
+    MEMORY_FORMATS = {
+        "LD": ">d", "SD": ">d",
+        "L.D": ">d", "S.D": ">d",
+        "LW": ">i", "SW": ">i",
+        "L.S": ">f", "S.S": ">f",
+    }
+
+    @property
+    def memory_format(self) -> str | None:
+        return self.MEMORY_FORMATS.get(self.opcode.value)
+
+    @property
+    def memory_size(self) -> int:
+        return 4 if self.memory_format in (">i", ">f") else 8
 
     @property
     def is_memory(self) -> bool:

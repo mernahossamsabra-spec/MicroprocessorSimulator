@@ -96,7 +96,8 @@ class LoadBuffer:
             return False
 
         request_id = cache.request_read(
-            self.A
+            self.A,
+            self.instruction.memory_format
         )
 
         if request_id is None:
@@ -242,11 +243,16 @@ class LoadBufferBank:
             for i in range(1, self.count + 1)
         ]
 
-    def find_free(self):
+    def find_free(self, exclude=()):
 
+        # exclude: buffers freed this cycle, which can
+        # only be reused from the next cycle.
         for buffer in self.buffers:
 
-            if not buffer.busy:
+            if (
+                not buffer.busy
+                and buffer.name not in exclude
+            ):
                 return buffer
 
         return None

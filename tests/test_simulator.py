@@ -31,7 +31,7 @@ def create_controller(
         ),
 
         simulator_config=SimulatorConfig(
-            random_seed=42
+            
         )
     )
 
@@ -484,7 +484,7 @@ def test_reset_preserves_initial_values():
     assert len(controller.history) == 1
 
 
-def test_reset_preserves_random_memory():
+def test_reset_restores_initial_memory():
 
     controller = SimulationController()
 
@@ -743,3 +743,76 @@ def test_step_after_completion():
     assert controller.cycle == cycle
 
     assert not controller.can_go_next
+
+
+# =====================================
+# PROJECT DESCRIPTION EXAMPLE
+# =====================================
+
+
+SPEC_EXAMPLE = """ADDI R1, R0, #0
+ADDI R2, R0, #32
+LOOP:
+L.D F0, 0(R1)
+MUL.D F2, F0, F4
+ADD.D F2, F2, F6
+S.D F2, 0(R1)
+ADDI R1, R1, #8
+BNE R1, R2, LOOP
+"""
+
+
+@pytest.mark.parametrize(
+    "architecture",
+    ["Tomasulo", "Regular Pipeline"]
+)
+def test_spec_example_updates_memory_bytes(architecture):
+
+    controller = SimulationController(
+        architecture=architecture
+    )
+
+    controller.load_program(
+        SPEC_EXAMPLE,
+        initial_registers={"F4": 2.0, "F6": 1.0}
+    )
+
+    state = controller.run()
+
+    memory = controller.engine.memory
+
+    # x[i] = x[i] * 2 + 1 for the first four doubles.
+    assert [
+        memory.read(address)
+        for address in (0, 8, 16, 24)
+    ] == [9.0, 5.0, 7.0, 13.0]
+
+    # The fifth double is untouched.
+    assert memory.read(32) == 5.0
+
+    # 7.00 is stored as 0x401C000000000000.
+    assert [
+        state["memory"][address]
+        for address in range(16, 24)
+    ] == list(bytes.fromhex("401C000000000000"))
+
+    # FP registers keep decimal values.
+    assert state["registers"]["floating"]["F2"] == 13.0
+
+
+def test_initial_memory_override_writes_a_double():
+
+    controller = SimulationController()
+
+    controller.load_program(
+        "L.D F0, 16(R0)",
+        initial_memory={16: 6.0}
+    )
+
+    controller.run()
+
+    assert controller.engine.registers.read("F0") == 6.0
+    assert controller.engine.memory.read_bytes(
+        16, 8
+    ) == bytes.fromhex("4018000000000000")
+

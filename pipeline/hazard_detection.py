@@ -17,6 +17,10 @@ class HazardResult:
 
     forwarding_events: tuple = ()
 
+    # Store whose data is not ready in ID: the
+    # older instruction that will produce it.
+    store_producer: int | None = None
+
 
 class HazardDetector:
 
@@ -57,14 +61,40 @@ class HazardDetector:
 
         instruction = entry.instruction
 
-        source1 = ForwardingUnit.resolve(
-            instruction.source1,
-            entry,
-            entries,
-            registers,
-            cycle,
-            forwarding_enabled
-        )
+        store_producer = None
+
+        # A store needs only its base register to
+        # compute the address in EX. If its data is
+        # not ready yet, it is picked up in MEM.
+        if instruction.is_store:
+
+            source1 = ForwardingUnit.resolve(
+                instruction.source1,
+                entry,
+                entries,
+                registers,
+                cycle,
+                forwarding_enabled
+            )
+
+            if not source1.ready:
+
+                store_producer = source1.producer_id
+
+                source1 = ForwardingUnit.resolve(
+                    None, entry, entries, registers, cycle
+                )
+
+        else:
+
+            source1 = ForwardingUnit.resolve(
+                instruction.source1,
+                entry,
+                entries,
+                registers,
+                cycle,
+                forwarding_enabled
+            )
 
         source2 = ForwardingUnit.resolve(
             instruction.source2,
@@ -107,5 +137,6 @@ class HazardDetector:
             stalled=False,
             operand1=source1.value,
             operand2=source2.value,
-            forwarding_events=tuple(forwarding_events)
+            forwarding_events=tuple(forwarding_events),
+            store_producer=store_producer
         )

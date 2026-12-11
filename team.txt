@@ -1,0 +1,9 @@
+CSEN 702 Microprocessors - Project Team
+Team: 85-Regular
+
+Name                 | ID      | Tutorial
+---------------------|---------|---------
+Merna Hossam Sabra   | 61-1450 | 13
+Amr Sherif Obaia     | 61-2024 | 13
+Eman Ahmed           | 61-8683 | 13
+Fares Mostafa        | 61-8628 | 13

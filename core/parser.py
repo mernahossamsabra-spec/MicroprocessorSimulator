@@ -27,8 +27,7 @@ class InstructionParser:
         for line_number, line in enumerate(
             program.splitlines(), start=1
         ):
-            line = line.split("#")[0]
-            line = line.split(";")[0]
+            line = self.strip_comment(line)
             line = line.strip().upper()
 
             if not line:
@@ -117,7 +116,12 @@ class InstructionParser:
             )
 
         # Integer immediate instructions
-        if opcode in (Opcode.DADDI, Opcode.DSUBI):
+        if opcode in (
+            Opcode.DADDI,
+            Opcode.DSUBI,
+            Opcode.ADDI,
+            Opcode.SUBI
+        ):
 
             self.validate_count(operands, 3)
 
@@ -148,14 +152,19 @@ class InstructionParser:
             )
 
         # Load instructions
-        if opcode in (Opcode.LD, Opcode.L_D):
+        if opcode in (
+            Opcode.LD, Opcode.L_D,
+            Opcode.LW, Opcode.L_S
+        ):
 
             self.validate_count(operands, 2)
 
             offset, base = self.parse_address(operands[1])
 
             register_type = (
-                "R" if opcode == Opcode.LD else "F"
+                "R"
+                if opcode in (Opcode.LD, Opcode.LW)
+                else "F"
             )
 
             return Instruction(
@@ -169,14 +178,19 @@ class InstructionParser:
             )
 
         # Store instructions
-        if opcode in (Opcode.SD, Opcode.S_D):
+        if opcode in (
+            Opcode.SD, Opcode.S_D,
+            Opcode.SW, Opcode.S_S
+        ):
 
             self.validate_count(operands, 2)
 
             offset, base = self.parse_address(operands[1])
 
             register_type = (
-                "R" if opcode == Opcode.SD else "F"
+                "R"
+                if opcode in (Opcode.SD, Opcode.SW)
+                else "F"
             )
 
             return Instruction(
@@ -252,10 +266,33 @@ class InstructionParser:
 
         return offset, base
 
+    # An immediate operand may be written with a "#" prefix
+    # (e.g. ADDI R1, R0, #8). A "#" that follows a comma and
+    # precedes a number is that prefix. Any other "#", and
+    # everything after ";" or "//", starts a comment.
+    IMMEDIATE_HASH_PATTERN = re.compile(
+        r",(\s*)#(?=\s*[+-]?(?:0[xX][0-9a-fA-F]+|\d))"
+    )
+
+    @classmethod
+    def strip_comment(cls, line: str) -> str:
+
+        line = line.split(";")[0]
+        line = line.split("//")[0]
+
+        # Protect immediate markers, then cut at a comment "#".
+        line = cls.IMMEDIATE_HASH_PATTERN.sub(",\\1\0", line)
+        line = line.split("#")[0]
+
+        return line.replace("\0", "#")
+
     @staticmethod
     def parse_integer(value: str) -> int:
 
-        value = value.upper()
+        value = value.strip().upper()
+
+        if value.startswith("#"):
+            value = value[1:].strip()
 
         if value.lstrip("+-").startswith("0X"):
             return int(value, 16)

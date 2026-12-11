@@ -68,7 +68,7 @@ class FunctionalUnit:
                 operand1 + operand2
             )
 
-        if opcode == Opcode.DADDI:
+        if opcode in (Opcode.DADDI, Opcode.ADDI):
             return FunctionalUnit.signed_64(
                 operand1 + instruction.immediate
             )
@@ -78,7 +78,7 @@ class FunctionalUnit:
                 operand1 - operand2
             )
 
-        if opcode == Opcode.DSUBI:
+        if opcode in (Opcode.DSUBI, Opcode.SUBI):
             return FunctionalUnit.signed_64(
                 operand1 - instruction.immediate
             )

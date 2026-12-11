@@ -1,0 +1,7 @@
+; Regular pipeline: S.D leaves decode once its base register is ready
+; and gets the stored value forwarded into MEM.
+; registers: (none)
+; Expected: memory 8 = 4.0 (4.0 + F2 where F2 = 0)
+L.D F0, 0(R0)
+ADD.D F4, F0, F2
+S.D F4, 8(R0)
